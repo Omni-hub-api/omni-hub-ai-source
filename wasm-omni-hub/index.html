@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Omni Hub Studio — Zero-Key AI Chat & Image Gateway</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+              mono: ['JetBrains Mono', 'monospace'],
+            }
+          }
+        }
+      };
+    }
+  </script>
+  <style>
+    [v-cloak] { display: none !important; }
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      background-color: #04060c;
+      background-image:
+        radial-gradient(ellipse 75% 45% at 50% -15%, rgba(56, 189, 248, 0.18), transparent),
+        radial-gradient(ellipse 55% 40% at 88% 12%, rgba(168, 85, 247, 0.14), transparent),
+        radial-gradient(ellipse 50% 35% at 12% 85%, rgba(16, 185, 129, 0.08), transparent);
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .glass-bar {
+      background: rgba(10, 14, 25, 0.78);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-color: rgba(148, 163, 184, 0.10);
+    }
+    .glass-card {
+      background: linear-gradient(165deg, rgba(24, 33, 54, 0.62) 0%, rgba(11, 16, 28, 0.88) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.13);
+      box-shadow: 0 18px 40px -15px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+    }
+    .glow-btn {
+      box-shadow: 0 8px 25px -5px rgba(14, 165, 233, 0.35);
+    }
+    .glow-btn-purple {
+      box-shadow: 0 8px 25px -5px rgba(168, 85, 247, 0.38);
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.45); }
+    .prose pre {
+      background: #050811;
+      padding: 14px;
+      border-radius: 12px;
+      overflow-x: auto;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      margin: 10px 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+    }
+    .prose code { color: #38bdf8; font-family: 'JetBrains Mono', monospace; font-size: 0.88em; }
+    .prose p { margin-bottom: 0.65em; }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose ul, .prose ol { padding-left: 1.3em; margin-bottom: 0.65em; }
+    .prose li { margin-bottom: 0.25em; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+<div id="app" v-cloak class="h-full flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="h-16 border-b glass-bar px-4 sm:px-6 flex items-center justify-between shrink-0 z-20 gap-3">
+    <div class="flex items-center gap-3.5">
+      <div class="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[1.5px] shadow-lg shadow-cyan-500/25">
+        <div class="w-full h-full rounded-[14.5px] bg-[#070b14] flex items-center justify-center text-lg">⚡</div>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-sm sm:text-base tracking-tight bg-gradient-to-r from-white via-cyan-100 to-slate-300 bg-clip-text text-transparent">
+            Omni Hub Studio
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            {{ t.zeroKeyBadge }}
+          </span>
+        </div>
+        <div class="text-[11px] text-slate-400 hidden sm:block">
+          {{ totalModels.toLocaleString() }} {{ t.modelsLive }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Pill Navigation -->
+    <nav class="flex items-center bg-[#060912]/90 p-1 rounded-2xl border border-white/[0.09] shadow-inner">
+      <button @click="tab='chat'"
+        :class="tab==='chat' ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-cyan-500/25' : 'text-slate-400 hover:text-white'"
+        class="px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5">
+        <span>💬</span><span>{{ t.tabChat }}</span>
+      </button>
+      <button @click="tab='image'"
+        :class="tab==='image' ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md shadow-purple-500/25' : 'text-slate-400 hover:text-white'"
+        class="px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5">
+        <span>✨</span><span>{{ t.tabImage }}</span>
+        <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-white/15 font-mono hidden sm:inline">{{ allImageModels.length }}</span>
+      </button>
+      <button @click="tab='connect'"
+        :class="tab==='connect' ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25' : 'text-slate-400 hover:text-white'"
+        class="px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5">
+        <span>🔌</span><span>{{ t.tabApi }}</span>
+      </button>
+    </nav>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-2.5">
+      <div class="flex items-center bg-[#060912]/90 border border-white/[0.09] rounded-xl p-0.5 text-xs">
+        <button @click="setLang('en')" :class="lang==='en' ? 'bg-white/15 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'" class="px-2.5 py-1 rounded-lg transition">EN</button>
+        <button @click="setLang('vi')" :class="lang==='vi' ? 'bg-white/15 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'" class="px-2.5 py-1 rounded-lg transition">VI</button>
+      </div>
+
+      <button @click="copyText(baseUrl)"
+        class="hidden xl:flex items-center gap-2 text-xs bg-[#090e1a]/90 hover:bg-slate-800/90 border border-white/[0.09] hover:border-cyan-500/50 px-3.5 py-2 rounded-xl text-cyan-300 font-mono transition-all">
+        <span class="text-slate-400 font-sans text-[11px]">Base URL:</span>
+        <span>{{ baseUrl }}</span>
+        <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-[10px] font-sans text-cyan-200">{{ copied ? '✓' : 'Copy' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Left Model Explorer Sidebar -->
+    <aside class="w-80 border-r glass-bar hidden lg:flex flex-col p-4 gap-3.5 shrink-0">
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">{{ t.searchLabel }}</span>
+          <span class="text-[11px] font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20">{{ filteredModels.length }}/{{ totalModels }}</span>
+        </div>
+        <div class="relative">
+          <input v-model="modelSearch" :placeholder="t.searchPlaceholder"
+            class="w-full bg-[#060912]/90 border border-white/[0.09] rounded-xl pl-3.5 pr-8 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/15 transition" />
+          <button v-if="modelSearch" @click="modelSearch=''" class="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-300 text-xs">✕</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[11px] text-slate-400 font-semibold mb-2">{{ t.featuredLabel }}</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button v-for="m in featuredModels" :key="m" @click="selectModel(m)"
+            :class="(selectedModel===m || (tab==='image' && imgModel===m)) ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200 shadow-sm shadow-cyan-500/15 font-semibold' : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:bg-white/[0.08]'"
+            class="text-[11px] font-mono px-2.5 py-1 rounded-lg border truncate max-w-full transition">
+            {{ m }}
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto rounded-2xl border border-white/[0.07] bg-[#060912]/70 p-1.5 space-y-0.5">
+        <button v-for="m in filteredModels.slice(0, 200)" :key="m" @click="selectModel(m)"
+          :class="(selectedModel===m || (tab==='image' && imgModel===m)) ? 'bg-gradient-to-r from-blue-600/30 to-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'"
+          class="w-full text-left px-3 py-2 rounded-xl text-xs font-mono truncate flex items-center justify-between gap-2 transition">
+          <span class="truncate">{{ m }}</span>
+          <span v-if="isImageModel(m)" class="text-[10px] px-1.5 py-0.2 rounded bg-purple-500/25 text-purple-300 font-sans shrink-0">IMG</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- TAB 1: CHAT STUDIO -->
+    <main v-show="tab==='chat'" class="flex-1 flex flex-col overflow-hidden relative">
+      <div class="px-4 sm:px-6 py-3 border-b border-white/[0.07] bg-[#070b15]/60 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-1 min-w-[240px]">
+          <span class="text-xs font-semibold text-slate-400 shrink-0">{{ t.activeModel }}:</span>
+          <input v-model="selectedModel" list="model-datalist"
+            class="bg-[#090e1a] border border-white/[0.11] rounded-xl px-3.5 py-1.5 text-xs text-cyan-300 font-mono w-full max-w-md focus:outline-none focus:border-cyan-500/70 transition" />
+          <datalist id="model-datalist">
+            <option v-for="m in models" :key="m" :value="m"></option>
+          </datalist>
+        </div>
+        <button v-if="messages.length" @click="clearChat"
+          class="text-xs px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-red-500/20 hover:text-red-300 border border-white/[0.08] text-slate-300 transition">
+          {{ t.clearChat }}
+        </button>
+      </div>
+
+      <div ref="chatBox" class="flex-1 overflow-y-auto px-4 sm:px-8 py-6 space-y-5">
+        <div v-if="messages.length===0" class="h-full flex flex-col items-center justify-center text-center max-w-2xl mx-auto py-8">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500/25 to-purple-600/25 border border-cyan-400/35 flex items-center justify-center text-3xl mb-5 shadow-2xl shadow-cyan-500/20">
+            ⚡
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-cyan-100 to-slate-300 bg-clip-text text-transparent">
+            {{ t.welcomeTitle }}
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-3 max-w-lg leading-relaxed">
+            {{ t.welcomeDesc }}
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-8 w-full">
+            <button v-for="q in t.samplePrompts" :key="q" @click="chatInput=q; sendChat()"
+              class="group text-left p-4 rounded-2xl glass-card hover:border-cyan-400/50 hover:-translate-y-0.5 transition-all duration-200">
+              <div class="text-xs sm:text-[13px] text-slate-200 group-hover:text-white leading-snug font-medium">{{ q }}</div>
+              <div class="text-[11px] text-cyan-400 mt-2 font-semibold opacity-80 group-hover:opacity-100">{{ t.tryPrompt }} →</div>
+            </button>
+          </div>
+        </div>
+
+        <div v-for="(msg, i) in messages" :key="i" class="max-w-4xl mx-auto flex" :class="msg.role==='user' ? 'justify-end' : 'justify-start'">
+          <div v-if="msg.role==='user'"
+            class="bg-gradient-to-br from-blue-600 to-cyan-500 text-white rounded-2xl rounded-tr-sm px-4 py-3 max-w-[82%] shadow-lg shadow-cyan-600/20 text-sm leading-relaxed whitespace-pre-wrap">
+            {{ msg.content }}
+          </div>
+
+          <div v-else class="glass-card rounded-2xl rounded-tl-sm px-5 py-4 max-w-[90%] text-slate-200">
+            <div v-if="msg.meta" class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/[0.08] text-[11px] font-mono">
+              <span class="inline-flex items-center gap-1.5 text-cyan-300 font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                {{ msg.meta.provider }} • {{ msg.meta.executed_model }}
+              </span>
+              <span class="px-2 py-0.5 rounded-md bg-white/[0.06] text-slate-300">{{ msg.meta.total_sec }}s • $0</span>
+            </div>
+            <div class="prose text-sm leading-relaxed break-words" v-html="renderMd(msg.content)"></div>
+          </div>
+        </div>
+
+        <div v-if="chatLoading" class="max-w-4xl mx-auto flex justify-start">
+          <div class="glass-card rounded-2xl px-4 py-3 text-xs text-cyan-300 flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+            <span>{{ t.racing }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 sm:px-8 sm:pb-6 pt-2 bg-gradient-to-t from-[#04060c] via-[#04060c]/95 to-transparent">
+        <form @submit.prevent="sendChat" class="max-w-4xl mx-auto glass-card rounded-2xl p-2 flex items-end gap-2 focus-within:border-cyan-400/60 transition">
+          <textarea v-model="chatInput" @keydown.enter.exact.prevent="sendChat" rows="1" :placeholder="t.inputPlaceholder"
+            class="flex-1 bg-transparent px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none resize-none max-h-36"></textarea>
+          <button :disabled="chatLoading || !chatInput.trim()" type="submit"
+            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:opacity-95 disabled:opacity-35 text-white font-semibold text-xs sm:text-sm glow-btn transition shrink-0">
+            {{ t.send }}
+          </button>
+        </form>
+      </div>
+    </main>
+
+    <!-- TAB 2: IMAGE STUDIO -->
+    <main v-show="tab==='image'" class="flex-1 overflow-y-auto p-4 sm:p-8">
+      <div class="max-w-5xl mx-auto space-y-6">
+        <div class="glass-card rounded-3xl p-5 sm:p-7 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-extrabold text-white text-lg sm:text-xl flex items-center gap-2">
+                <span>✨</span><span>{{ t.imgTitle }}</span>
+                <span class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/35">
+                  {{ allImageModels.length }} {{ t.imgModelsCount }}
+                </span>
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">{{ t.imgSubtitle }}</p>
+            </div>
+            <span class="text-xs px-3 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 font-semibold">
+              AI Horde • Airforce • Cloudflare • Sana • Flux
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+            <div class="md:col-span-7">
+              <label class="text-xs font-semibold text-slate-400">{{ t.imgPromptLabel }}</label>
+              <input v-model="imgPrompt" @keydown.enter.prevent="generateImage" :placeholder="t.imgPromptPlaceholder"
+                class="mt-1.5 w-full bg-[#060912]/90 border border-white/[0.1] rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500/70 transition" />
+            </div>
+            <div class="md:col-span-5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-400">{{ t.imgEngineLabel }}</label>
+                <span class="text-[11px] font-mono text-purple-400">{{ imgSourceTag(imgModel) }}</span>
+              </div>
+              <input v-model="imgModel" list="img-model-datalist" :placeholder="t.imgModelPlaceholder"
+                class="mt-1.5 w-full bg-[#060912]/90 border border-white/[0.1] rounded-xl px-3.5 py-3 text-xs sm:text-sm font-mono text-purple-300 focus:outline-none focus:border-purple-500/70 transition" />
+              <datalist id="img-model-datalist">
+                <option v-for="m in allImageModels" :key="m" :value="m"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="bg-[#060912]/80 border border-white/[0.08] rounded-2xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button v-for="cat in imgCategories" :key="cat.id" @click="imgCategory=cat.id"
+                  :class="imgCategory===cat.id ? 'bg-purple-600/35 border-purple-400/60 text-purple-200 font-bold' : 'bg-white/[0.03] border-white/[0.07] text-slate-400 hover:text-white'"
+                  class="text-[11px] px-2.5 py-1 rounded-lg border transition">
+                  {{ cat.label }} ({{ cat.count }})
+                </button>
+              </div>
+              <input v-model="imgModelFilter" :placeholder="t.imgFilterPlaceholder"
+                class="bg-[#090e1a] border border-white/[0.09] rounded-lg px-3 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500/60 w-full sm:w-56" />
+            </div>
+
+            <div class="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
+              <button v-for="m in filteredImageModels.slice(0, 120)" :key="m" @click="imgModel=m"
+                :class="imgModel===m ? 'bg-gradient-to-r from-purple-600/45 to-pink-600/35 border-purple-400 text-white font-semibold shadow-sm' : 'bg-white/[0.03] border-white/[0.07] text-slate-300 hover:border-purple-500/50 hover:text-white'"
+                class="text-[11px] font-mono px-2.5 py-1 rounded-lg border transition">
+                {{ m }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex flex-wrap gap-1.5">
+              <button v-for="preset in imgPresets" :key="preset" @click="imgPrompt=preset"
+                class="text-[11px] px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border border-white/[0.07] transition">
+                + {{ preset.slice(0, 34) }}...
+              </button>
+            </div>
+            <button @click="generateImage" :disabled="imgLoading || !imgPrompt.trim()"
+              class="w-full sm:w-auto px-7 py-3 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 hover:opacity-95 disabled:opacity-40 text-white font-bold text-sm glow-btn-purple transition">
+              {{ imgLoading ? t.imgGenerating : t.imgGenerateBtn }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="images.length" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div v-for="(item, idx) in images" :key="idx" class="group glass-card rounded-2xl overflow-hidden flex flex-col hover:border-purple-400/50 transition">
+            <div class="relative aspect-square bg-[#060912] overflow-hidden">
+              <img :src="item.url" :alt="item.prompt" class="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300" />
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-[10px] font-mono text-purple-300 mb-1 truncate">{{ item.requestedModel }}</div>
+                <p class="text-xs text-slate-300 line-clamp-2 leading-relaxed">{{ item.prompt }}</p>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/[0.07]">
+                <span class="font-mono text-purple-300">{{ item.provider }} • {{ item.sec }}s</span>
+                <a :href="item.url" target="_blank" class="text-cyan-400 hover:text-cyan-300 font-semibold">{{ t.openImage }} ↗</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 3: API & APPS INTEGRATION -->
+    <main v-show="tab==='connect'" class="flex-1 overflow-y-auto p-4 sm:p-8">
+      <div class="max-w-3xl mx-auto space-y-5">
+        <div class="glass-card rounded-3xl p-6 sm:p-7 space-y-5">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 class="font-extrabold text-white text-lg sm:text-xl">{{ t.apiTitle }}</h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">{{ t.apiDesc }}</p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 shrink-0">
+              {{ t.noKeyPill }}
+            </span>
+          </div>
+
+          <div class="bg-[#060912]/95 p-4 rounded-2xl border border-cyan-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">OpenAI-Compatible Base URL</div>
+              <div class="font-mono text-sm sm:text-base text-cyan-300 mt-0.5 select-all">{{ baseUrl }}</div>
+            </div>
+            <button @click="copyText(baseUrl)"
+              class="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 text-xs font-bold transition shrink-0">
+              {{ copied ? t.copied : t.copyUrlBtn }}
+            </button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/25 text-xs text-emerald-200 leading-relaxed">
+            💡 {{ t.noKeyNote }}
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-300">Quick cURL Example</span>
+              <button @click="copyText(curlExample)" class="text-xs text-cyan-400 hover:underline font-medium">{{ t.copySnippet }}</button>
+            </div>
+            <pre class="bg-[#050811] border border-white/[0.09] rounded-2xl p-4 text-xs font-mono text-slate-300 overflow-x-auto leading-relaxed">{{ curlExample }}</pre>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-3xl p-6 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-white text-sm">{{ t.clusterTitle }}</h3>
+            <span class="text-xs font-mono text-emerald-400 font-bold">{{ clusters.length }}/{{ clusters.length }} ONLINE</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <span v-for="c in clusters" :key="c"
+              class="text-xs font-mono px-3 py-1.5 rounded-xl bg-white/[0.04] text-slate-200 border border-white/[0.08] flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>{{ c }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+  </div>
+</div>
+
+<script>
+const I18N = {
+  en: {
+    zeroKeyBadge: 'Zero-Key • $0',
+    modelsLive: 'Live Models • 15 Parallel Clusters',
+    tabChat: 'Chat',
+    tabImage: 'Image Studio',
+    tabApi: 'Connect API',
+    searchLabel: 'Explore Models',
+    searchPlaceholder: 'Search vexa, jarvisclaw, qwen, deepseek, flux...',
+    featuredLabel: 'Instant High-Speed Models',
+    activeModel: 'Model',
+    clearChat: 'Clear',
+    welcomeTitle: 'Zero-Key AI Chat & Image Studio',
+    welcomeDesc: 'No sign-up. No API keys. Every prompt races across 15 free AI clusters simultaneously and returns the fastest response.',
+    tryPrompt: 'Run prompt',
+    samplePrompts: [
+      'Write a clean, high-performance Python prime checker',
+      'Compare FastAPI vs Flask for Serverless APIs in 4 bullet points',
+      'Give 5 creative AI side-project ideas that cost $0 to run',
+      'Explain how multi-provider LLM routing reduces latency'
+    ],
+    racing: 'Racing across 15 free AI clusters...',
+    inputPlaceholder: 'Ask anything (Enter to send, Shift+Enter for new line)...',
+    send: 'Send',
+    imgTitle: 'AI Image Generator',
+    imgModelsCount: 'Image Models',
+    imgSubtitle: 'Unlimited free generations across AI Horde & Endpoint Image Models • Zero keys',
+    imgPromptLabel: 'Describe your image',
+    imgPromptPlaceholder: 'A futuristic neon cyber dragon flying over Ha Long Bay at sunset, 8k...',
+    imgEngineLabel: 'Image Model (Type or Pick Below)',
+    imgModelPlaceholder: 'Select or type any image model...',
+    imgFilterPlaceholder: 'Filter image models (flux, pony, anime, sana, dall-e)...',
+    catAll: 'All Image Models',
+    catFast: 'Fast Engines',
+    catHorde: 'AI Horde Models',
+    catEndpoints: 'Chat Endpoints Image',
+    imgGenerating: 'Rendering...',
+    imgGenerateBtn: 'Generate Image',
+    openImage: 'Full HD',
+    apiTitle: 'Plug Into Any App or IDE — Zero Keys Needed',
+    apiDesc: 'Compatible with Cline, Roo Code, Cherry Studio, ChatBox, Open WebUI, SillyTavern, and LobeChat.',
+    noKeyPill: 'No API Key Required',
+    copyUrlBtn: 'Copy Base URL',
+    copied: 'Copied!',
+    noKeyNote: 'Authentication is completely disabled on this gateway. Just paste the Base URL into your app — if your client requires a non-empty key field, type any dummy word like "none" or "free".',
+    copySnippet: 'Copy cURL',
+    clusterTitle: 'Active Parallel Routing Clusters',
+    errPrefix: 'Error: ',
+    connErrPrefix: 'Connection error: '
+  },
+  vi: {
+    zeroKeyBadge: 'Không Cần Key • 0đ',
+    modelsLive: 'Models Sống • 15 Cụm Song Song',
+    tabChat: 'Chat AI',
+    tabImage: 'Tạo Ảnh',
+    tabApi: 'Kết Nối API',
+    searchLabel: 'Khám Phá Models',
+    searchPlaceholder: 'Tìm vexa, jarvisclaw, qwen, deepseek, flux...',
+    featuredLabel: 'Đề Xuất Tốc Độ Cao',
+    activeModel: 'Model',
+    clearChat: 'Xóa chat',
+    welcomeTitle: 'Zero-Key AI Chat & Image Studio',
+    welcomeDesc: 'Không cần đăng ký. Không cần API Key. Mỗi tin nhắn tự động đua tốc độ qua 15 cụm AI miễn phí và trả về kết quả nhanh nhất.',
+    tryPrompt: 'Thử ngay',
+    samplePrompts: [
+      'Viết hàm Python kiểm tra số nguyên tố tối ưu nhất',
+      'So sánh ngắn gọn FastAPI và Flask khi deploy Serverless',
+      'Gợi ý 5 ý tưởng app AI miễn phí 0đ hữu ích cho lập trình viên',
+      'Giải thích cách định tuyến đa cụm LLM giúp giảm độ trễ'
+    ],
+    racing: 'Đang đua tốc độ qua 15 cụm AI miễn phí...',
+    inputPlaceholder: 'Nhập câu hỏi bất kỳ (Enter để gửi, Shift+Enter xuống dòng)...',
+    send: 'Gửi',
+    imgTitle: 'Studio Tạo Ảnh AI',
+    imgModelsCount: 'Models Ảnh',
+    imgSubtitle: 'Tạo ảnh miễn phí từ AI Horde & toàn bộ model ảnh của các cụm Endpoint • Không cần key',
+    imgPromptLabel: 'Mô tả hình ảnh bạn muốn tạo',
+    imgPromptPlaceholder: 'A futuristic neon cyber dragon flying over Ha Long Bay at sunset, 8k...',
+    imgEngineLabel: 'Model Tạo Ảnh (Gõ hoặc chọn bên dưới)',
+    imgModelPlaceholder: 'Chọn hoặc nhập tên model ảnh...',
+    imgFilterPlaceholder: 'Lọc model ảnh (flux, pony, anime, sana, dall-e)...',
+    catAll: 'Tất cả Model Ảnh',
+    catFast: 'Tốc độ cao',
+    catHorde: 'AI Horde Image',
+    catEndpoints: 'Image từ Chat Endpoints',
+    imgGenerating: 'Đang vẽ...',
+    imgGenerateBtn: 'Tạo Ảnh Ngay',
+    openImage: 'Xem ảnh gốc',
+    apiTitle: 'Cắm Vào Mọi App / IDE — Không Cần API Key',
+    apiDesc: 'Tương thích trực tiếp với Cline, Roo Code, Cherry Studio, ChatBox, Open WebUI, SillyTavern và LobeChat.',
+    noKeyPill: 'Không Cần API Key',
+    copyUrlBtn: 'Copy Base URL',
+    copied: 'Đã copy!',
+    noKeyNote: 'Cổng này hoàn toàn không yêu cầu xác thực hay API Key. Bạn chỉ cần dán Base URL vào ứng dụng (nếu app bắt buộc ô Key không được để trống, hãy gõ chữ bất kỳ như "none").',
+    copySnippet: 'Copy cURL',
+    clusterTitle: 'Các Cụm Xử Lý Song Song Đang Hoạt Động',
+    errPrefix: 'Lỗi: ',
+    connErrPrefix: 'Lỗi kết nối: '
+  }
+};
+
+const { createApp } = Vue;
+createApp({
+  data() {
+    const savedLang = localStorage.getItem('omni_lang');
+    return {
+      lang: (savedLang === 'vi' || savedLang === 'en') ? savedLang : 'en',
+      tab: 'chat',
+      baseUrl: window.location.origin + '/v1',
+      copied: false,
+      models: [
+        'jarvisclaw/auto/free',
+        'chatannotator/command',
+        'penguingpt/gpt-4o-mini',
+        'cj2api/llama3.1-8B',
+        'kilo/kilo-auto/free',
+        'llm7/default',
+        '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+        'ovh/Qwen2.5-Coder-32B-Instruct',
+        'image/flux',
+        'penguingpt/sana'
+      ],
+      totalModels: 2079,
+      clusters: [
+        'jarvisclaw', 'penguingpt', 'cj2api', 'kilo', 'llm7',
+        'g4f.space', 'g4f.dev', 'cloudflare', 'apifreeai',
+        'ovh', 'airforce', 'pollinations', 'ai-horde', 'chatannotator', 'vexa'
+      ],
+      featuredModels: [
+        'jarvisclaw/auto/free',
+        'chatannotator/command',
+        'penguingpt/gpt-4o-mini',
+        'cj2api/llama3.1-8B',
+        'kilo/kilo-auto/free',
+        '@cf/qwen/qwen2.5-coder-32b-instruct',
+        'ovh/DeepSeek-R1-Distill-Llama-70B',
+        'image/flux',
+        'penguingpt/sana'
+      ],
+      modelSearch: '',
+      selectedModel: 'jarvisclaw/auto/free',
+      chatInput: '',
+      chatLoading: false,
+      messages: [],
+      imgPrompt: 'A futuristic neon cyber dragon flying over Ha Long Bay at sunset, 8k cinematic lighting',
+      imgPresets: [
+        'Cyberpunk Tokyo street at night in rain, neon reflections, 8k',
+        'Minimalist glass architecture villa in mountains, golden hour',
+        'Anime mecha pilot standing on rooftop overlooking futuristic city'
+      ],
+      imgModel: 'image/flux',
+      imgCategory: 'all',
+      imgModelFilter: '',
+      imgLoading: false,
+      images: []
+    };
+  },
+  computed: {
+    t() {
+      return I18N[this.lang] || I18N.en;
+    },
+    filteredModels() {
+      const q = this.modelSearch.trim().toLowerCase();
+      if (!q) return this.models;
+      return this.models.filter(m => m.toLowerCase().includes(q));
+    },
+    allImageModels() {
+      const fastDefaults = [
+        'image/flux',
+        'penguingpt/sana',
+        'image/flux-realism',
+        'image/flux-anime',
+        'image/flux-3d',
+        'image/turbo',
+        'image/sdxl',
+        'image/pony',
+        'image/deliberate'
+      ];
+      const detected = this.models.filter(m => this.isImageModel(m));
+      return Array.from(new Set([...fastDefaults, ...detected]));
+    },
+    imgCategories() {
+      const all = this.allImageModels;
+      const fastSet = ['image/flux', 'penguingpt/sana', 'image/flux-realism', 'image/flux-anime', 'image/flux-3d', 'image/turbo', 'image/sdxl', 'image/pony', 'image/deliberate'];
+      const fast = all.filter(m => fastSet.includes(m));
+      const horde = all.filter(m => m.startsWith('image/'));
+      const endpoints = all.filter(m => !m.startsWith('image/'));
+      return [
+        { id: 'all', label: this.t.catAll, count: all.length },
+        { id: 'fast', label: this.t.catFast, count: fast.length },
+        { id: 'horde', label: this.t.catHorde, count: horde.length },
+        { id: 'endpoints', label: this.t.catEndpoints, count: endpoints.length }
+      ];
+    },
+    filteredImageModels() {
+      let list = this.allImageModels;
+      const fastSet = ['image/flux', 'penguingpt/sana', 'image/flux-realism', 'image/flux-anime', 'image/flux-3d', 'image/turbo', 'image/sdxl', 'image/pony', 'image/deliberate'];
+      if (this.imgCategory === 'fast') {
+        list = list.filter(m => fastSet.includes(m));
+      } else if (this.imgCategory === 'horde') {
+        list = list.filter(m => m.startsWith('image/'));
+      } else if (this.imgCategory === 'endpoints') {
+        list = list.filter(m => !m.startsWith('image/'));
+      }
+      const q = this.imgModelFilter.trim().toLowerCase();
+      if (q) list = list.filter(m => m.toLowerCase().includes(q));
+      return list;
+    },
+    curlExample() {
+      return 'curl ' + this.baseUrl + '/chat/completions \\\n' +
+        '  -H "Content-Type: application/json" \\\n' +
+        '  -d \'{\n' +
+        '    "model": "jarvisclaw/auto/free",\n' +
+        '    "messages": [{"role": "user", "content": "Hello!"}]\n' +
+        '  }\'';
+    }
+  },
+  async mounted() {
+    document.documentElement.lang = this.lang;
+    try {
+      const [mRes, pRes] = await Promise.all([fetch('/v1/models'), fetch('/v1/providers')]);
+      if (mRes.ok) {
+        const md = await mRes.json();
+        if (md.models && md.models.length) {
+          this.models = md.models;
+          this.totalModels = md.total_catalog_models || md.models.length;
+        }
+      }
+      if (pRes.ok) {
+        const pd = await pRes.json();
+        if (pd.active_chat_clusters && pd.active_chat_clusters.length) {
+          this.clusters = pd.active_chat_clusters;
+        }
+      }
+    } catch (e) {}
+  },
+  methods: {
+    setLang(code) {
+      this.lang = code;
+      localStorage.setItem('omni_lang', code);
+      document.documentElement.lang = code;
+    },
+    isImageModel(m) {
+      const low = m.toLowerCase();
+      if (low.includes('video') || low.includes('i2v') || low.includes('t2v') || low.includes('r2v') || low.includes('tts') || low.includes('audio') || low.includes('whisper')) {
+        return false;
+      }
+      return (
+        low.startsWith('image/') || low === 'vexa/hd' || low === 'vexa/turbo-img' || low === 'vexa/kontext' ||
+        low.includes('sana') ||
+        low.includes('flux') ||
+        low.includes('dall-e') ||
+        low.includes('gpt-image') ||
+        low.includes('gemini-3-pro-image') ||
+        low.includes('gemini-3.1-flash-image') ||
+        low.includes('nano-banana') ||
+        low.includes('qwen-image') ||
+        low.includes('seedream') ||
+        low.includes('grok-imagine-image') ||
+        low.includes('mj_imagine') ||
+        low.includes('mj_blend') ||
+        low.includes('mj_variation') ||
+        low.includes('nai-diffusion') ||
+        low.includes('stable-diffusion') ||
+        low.includes('dreamshaper') ||
+        low.includes('lucid-origin') ||
+        low.includes('phoenix-1.0') ||
+        low.includes('kling-image') ||
+        low.includes('kling-omni-image') ||
+        low.includes('wan2.7-image') ||
+        low.includes('z-image')
+      );
+    },
+    imgSourceTag(m) {
+      const low = (m || '').toLowerCase();
+      if (low.startsWith('image/')) return 'AI Horde / Pollinations';
+      if (low.startsWith('penguingpt/')) return 'PenguinGPT Sana';
+      if (low.startsWith('airforce/')) return 'Airforce Endpoint';
+      if (low.startsWith('@cf/')) return 'Cloudflare Workers AI';
+      if (low.startsWith('g4f-')) return 'g4f Cloud';
+      return 'Omni Image Router';
+    },
+    selectModel(m) {
+      if (this.isImageModel(m)) {
+        this.imgModel = m;
+        this.tab = 'image';
+      } else {
+        this.selectedModel = m;
+        this.tab = 'chat';
+      }
+    },
+    renderMd(txt) {
+      return window.marked ? marked.parse(txt || '') : txt;
+    },
+    copyText(t) {
+      navigator.clipboard.writeText(t);
+      this.copied = true;
+      setTimeout(() => { this.copied = false; }, 1800);
+    },
+    clearChat() {
+      this.messages = [];
+    },
+    async sendChat() {
+      const text = this.chatInput.trim();
+      if (!text || this.chatLoading) return;
+      this.messages.push({ role: 'user', content: text });
+      this.chatInput = '';
+      this.chatLoading = true;
+      this.$nextTick(() => {
+        if (this.$refs.chatBox) this.$refs.chatBox.scrollTop = this.$refs.chatBox.scrollHeight;
+      });
+
+      try {
+        const r = await fetch('/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: this.selectedModel,
+            messages: this.messages.map(m => ({ role: m.role, content: m.content }))
+          })
+        });
+        const d = await r.json();
+        if (d.error) {
+          this.messages.push({ role: 'assistant', content: this.t.errPrefix + d.error });
+        } else {
+          const replyText = (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '(Empty)';
+          this.messages.push({
+            role: 'assistant',
+            content: replyText,
+            meta: { provider: d.provider, executed_model: d.executed_model, total_sec: d.total_sec }
+          });
+        }
+      } catch (e) {
+        this.messages.push({ role: 'assistant', content: this.t.connErrPrefix + e.message });
+      } finally {
+        this.chatLoading = false;
+        this.$nextTick(() => {
+          if (this.$refs.chatBox) this.$refs.chatBox.scrollTop = this.$refs.chatBox.scrollHeight;
+        });
+      }
+    },
+    async generateImage() {
+      const prompt = this.imgPrompt.trim();
+      if (!prompt || this.imgLoading) return;
+      this.imgLoading = true;
+      try {
+        const r = await fetch('/v1/images/generations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: this.imgModel, prompt: prompt })
+        });
+        const d = await r.json();
+        if (d.image_url) {
+          this.images.unshift({
+            url: d.image_url,
+            prompt: prompt,
+            requestedModel: this.imgModel,
+            provider: d.active_provider || this.imgModel,
+            sec: d.total_sec || 0
+          });
+        }
+      } finally {
+        this.imgLoading = false;
+      }
+    }
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
